@@ -4,12 +4,17 @@
 
 # ChatGPT2Codex
 
+**简体中文** · [English](README.en.md)
+
 **把在 ChatGPT 里讨论过的方案，带到本机 Codex 里接着做。**
 
 <img alt="Windows" src="https://img.shields.io/badge/Windows-桌面版-0078D4?style=flat-square">
 <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square">
 <img alt="PySide6" src="https://img.shields.io/badge/UI-PySide6-097767?style=flat-square">
 <img alt="桌面版 0.7.3" src="https://img.shields.io/badge/desktop-0.7.3-334155?style=flat-square">
+<a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-097767?style=flat-square"></a>
+
+**[下载 Windows x64 完整包](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.3-windows-x64.zip)** · [独立扩展](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.0-extension.zip) · [发行说明与校验值](https://github.com/Tend-G/Chatgpt2Codex/releases/tag/v0.7.3)
 
 [快速开始](#快速开始) · [选择导入方式](#选择导入方式) · [使用手册](docs/guide.md) · [隐私与安全](SECURITY.md) · [参与开发](CONTRIBUTING.md)
 
@@ -23,7 +28,10 @@
 
 ## 快速开始
 
-准备一台 **Windows** 电脑和 **Python 3.13**。本地文件预览无需浏览器扩展。实际导入需要本机安装支持外部会话迁移的 Codex，续聊时请登录 Codex。
+下载 [Windows x64 完整包](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.3-windows-x64.zip)，解压后运行 `ChatGPT2Codex-0.7.3.exe`。包内含浏览器扩展和离线示例，无需安装 Python。本地文件预览无需扩展。实际导入需要本机安装支持外部会话迁移的 Codex，续聊时请登录 Codex。
+
+<details>
+<summary><strong>从源码运行（Git 和 Python 3.13）</strong></summary>
 
 在 PowerShell 运行以下命令。虚拟环境只在当前目录生效。
 
@@ -35,11 +43,13 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
+</details>
+
 1. **试读**　将 [`examples/demo.md`](examples/demo.md) 拖入窗口。预览应显示「离线书签管理器」和 4 条消息。
 2. **导入**　勾选会话，点击「导入到 Codex」并确认。工作目录可以留空，程序会给每条会话分配独立目录。想在已有代码库中续聊时，选中对应文件夹即可。
 3. **续聊**　在 Codex 的「最近」里查找标题，或复制结果窗口里的 `codex resume` 命令。试试问「请按我们刚才约定的三个用例，先写测试」。
 
-只想看看界面？停在第一步即可。需要独立 EXE 时请参考 [Windows 打包步骤](docs/guide.md#打包-windows-版本)。
+只想看看界面？停在第一步即可。自行构建请参考 [Windows 打包步骤](docs/guide.md#打包-windows-版本)。
 
 ## 选择导入方式
 
@@ -55,7 +65,7 @@ py -3.13 -m venv .venv
 <summary><strong>如何从 Edge 或 Chrome 读取账号历史？</strong></summary>
 
 1. 在默认浏览器登录 ChatGPT，确认当前账号和工作区。
-2. 打开 `edge://extensions` 或 `chrome://extensions`，开启开发者模式。选择「加载已解压的扩展程序」，选中仓库里的 [`browser_extension`](browser_extension) 文件夹。只加载你信任且检查过的代码。
+2. 打开 `edge://extensions` 或 `chrome://extensions`，开启开发者模式。选择「加载已解压的扩展程序」，选中解压后的 [`browser_extension`](browser_extension) 文件夹。也可以从「账号历史」打开内置扩展文件夹。只需加载一份，保留所选目录。
 3. 回到程序打开「账号历史」。按标题或来源项目搜索，也可以筛选普通、归档和项目会话。列表显示当前工作区实际返回的记录。
 4. 勾选后选择读取方式，保持新标签页打开。检查预览顶部的消息数、附件数和缺失提示，再决定是否导入。
 
@@ -90,4 +100,6 @@ py -3.13 -m venv .venv
 
 反馈问题请使用虚构示例，避免上传导出包、聊天截图、令牌或原始日志。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
-ChatGPT2Codex 是独立开发的社区工具，与 OpenAI 无隶属关系。当前仓库尚未指定开源许可证。
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。发行包中的第三方组件保留各自的许可证。ChatGPT2Codex 是独立开发的社区工具，与 OpenAI 无隶属关系。
