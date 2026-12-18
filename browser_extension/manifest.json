@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT2Codex",
+  "version": "0.7.0",
+  "description": "按需列出当前 ChatGPT 工作区的历史、归档和项目会话，仅将选中的对话传回本机预览。",
+  "background": {"service_worker": "worker.js"},
+  "content_scripts": [{
+    "matches": ["https://chatgpt.com/*"],
+    "include_globs": ["https://chatgpt.com/#chatgpt2codex-history=*"],
+    "run_at": "document_start",
+    "js": ["history.js", "auto.js"]
+  }, {
+    "matches": ["https://chatgpt.com/*"],
+    "include_globs": ["https://chatgpt.com/#chatgpt2codex-batch=*"],
+    "run_at": "document_start",
+    "js": ["history.js", "files.js", "batch.js"]
+  }, {
+    "matches": ["https://chatgpt.com/*"],
+    "include_globs": ["https://chatgpt.com/#chatgpt2codex-list=*"],
+    "run_at": "document_start",
+    "js": ["sidebar.js", "auto.js"]
+  }, {
+    "matches": ["https://chatgpt.com/c/*", "https://chatgpt.com/g/*/c/*"],
+    "include_globs": ["*#chatgpt2codex=*"],
+    "run_at": "document_start",
+    "js": ["extract.js", "auto.js"]
+  }],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkaH3PlXiXORBlEBSa8pLDdMOgquDSe67SrIcYg8nIU/62N4fYjcoILDZoPt9sQZTVJOFrmtP2P2DIK4Wqxlm561t7CTaWSa5AvSstV71DEfU35zMx32jzqwqaVbknBbMu1N2muHRMnjlbWjLwnnZ0GiQO1O/XfxO4xkFn91rBOrzp6rfVz0NDXI2/rrt73Ay0/wrBoqGyR4mdeDN9PP2fX1RE27TaBN0XtF+8+4r1qaYELtow3UGXhtz/2geLyXP8boid/4PecInc/ezARchyeLzCcRhJhCKxaWFLTysPKWCx+NWOBgfEsALA02zS8YP1Z8V4N+xPzNYH4lf3vo7xwIDAQAB",
+  "permissions": ["activeTab", "scripting"],
+  "icons": { "88": "icon.png" },
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": { "default_popup": "popup.html", "default_title": "读取当前会话到 ChatGPT2Codex" }
+}
