@@ -51,7 +51,7 @@ async function readBatch() {
   const first = /^#chatgpt2codex-batch=([\w-]{8,128})\.([0-9a-f]{64})$/.exec(location.hash);
   if (!first || window !== window.top || location.pathname !== "/") return;
   let [, id, marker] = first;
-  let nonce, download;
+  let nonce, download, expected;
   async function send(action, fields) {
     const result = await chrome.runtime.sendMessage({batch: true, id, nonce, action, ...fields});
     if (!result) throw new Error("closed");
@@ -61,6 +61,7 @@ async function readBatch() {
     const grant = await send("claim", {marker});
     nonce = grant.nonce;
     download = grant.download === true;
+    expected = grant.source;
     if (!nonce || await sha256(nonce + ":" + id) !== marker) throw new Error("closed");
   }
   async function check() {
@@ -69,12 +70,14 @@ async function readBatch() {
   }
   await claim();
   try {
-    await withAccount(check, async get => {
+    await withAccount(check, async (get, source) => {
       for (;;) {
+        if (expected !== undefined && source !== expected) throw new Error("changed");
         let chat, state;
         try {
           const files = [];
           chat = await transcript(await get("/backend-api/conversation/" + id), id, download ? files : null);
+          chat.source = source;
           if (download) chat.files = await saveFiles(files, id, get, check, send);
           if (new Blob([JSON.stringify(chat)]).size > 32 * 1024 * 1024) state = "large";
         } catch (e) {

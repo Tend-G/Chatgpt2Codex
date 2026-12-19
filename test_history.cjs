@@ -112,7 +112,8 @@ async function simulate(page, session = {accessToken: "synthetic-login"}) {
     return {status: result.status || 200, ok: !result.status, json: async () => result};
   };
   const scan = runInNewContext(source + "\nreadHistory", {
-    URL, URLSearchParams, AbortSignal, Headers, fetch, setTimeout: fn => fn()
+    URL, URLSearchParams, AbortSignal, Headers, fetch, setTimeout: fn => fn(),
+    crypto: require("node:crypto").webcrypto, TextEncoder
   });
   await scan(async () => {}, batch => history.push(batch));
   assert.ok(history.at(-1).done);
@@ -125,6 +126,46 @@ test("a guest session never becomes a successful empty index", async () => {
   const {history, requests} = await simulate(() => ({items: []}), {});
   assert.equal(requests.length, 0);
   assert.equal(history.at(-1).error, "login");
+});
+
+test("only a stable account and workspace digest leaves the history script", async () => {
+  const scan = async (user, workspace) => {
+    const session = {user: {id:user, email:"private@example.test"}, account:{id:workspace},
+                     accessToken:"synthetic-login"};
+    const {history} = await simulate(() => ({items: []}), session);
+    assert.ok(history.every(page => page.source === history[0].source));
+    assert.match(history[0].source, /^[a-f0-9]{64}$/);
+    assert.doesNotMatch(JSON.stringify(history), /private@|user-demo|workspace-demo/);
+    return history[0].source;
+  };
+  const first = await scan("user-demo1", "workspace-demo1");
+  assert.equal(first, await scan("user-demo1", "workspace-demo1"));
+  assert.notEqual(first, await scan("user-demo2", "workspace-demo1"));
+  assert.notEqual(first, await scan("user-demo1", "workspace-demo2"));
+});
+
+test("switching accounts after listing prevents body and attachment requests", async () => {
+  const id = "example-id";
+  const nonce = "0".repeat(48);
+  const marker = require("node:crypto").createHash("sha256").update(nonce + ":" + id).digest("hex");
+  const states = [];
+  const win = {};
+  win.top = win;
+  const context = {
+      location:{pathname:"/", hash:"#chatgpt2codex-batch=" + id + "." + marker},
+      crypto:require("node:crypto").webcrypto, TextEncoder,
+      chrome:{runtime:{sendMessage:async msg => {
+        if (msg.action === "claim") return {nonce, source:"first", download:true};
+        states.push(msg.state);
+        return {};
+      }}},
+      withAccount:async (_,run) => run(() => assert.fail("unexpected conversation request"),"other")
+  };
+  const read = runInNewContext(readFileSync(__dirname + "/browser_extension/batch.js","utf8")
+    + "\nreadBatch", context);
+  context.window = win;
+  await read();
+  assert.deepEqual(states, ["changed"]);
 });
 
 test("offset and cursor pages, project metadata, only list fields", async () => {

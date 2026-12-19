@@ -32,6 +32,7 @@ try {
 | `archive.py`、`sources.py` | 解析导出包、Markdown、JSON 和分享内容 |
 | `browser_extension/`、`private_link.py` | 浏览器读取、回环通信与校验 |
 | `attachments.py` | 校验并保存附件，生成本机文件引用 |
+| `targets.py` | 只读识别目标数据目录、账号特征、服务商和 CC Switch 选择 |
 | `codex_bridge.py` | 临时会话转换、Codex 迁移和回读 |
 
 ## 提交前

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from archive import Conversation
+from targets import Target, digest, read_target, route_signature
 
 
 def find_codex():
@@ -38,9 +39,15 @@ def find_codex():
 
 
 class AppServer:
-    def __init__(self):
+    def __init__(self, target=None):
+        args = [find_codex(), "app-server", "--listen", "stdio://"]
+        env = None
+        if target:
+            env = dict(os.environ, CODEX_HOME=str(target.home))
+            if target.override:
+                args.extend(["-c", f'model_provider="{target.provider}"'])
         self.proc = subprocess.Popen(
-            [find_codex(), "app-server", "--listen", "stdio://"],
+            args, env=env,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -107,11 +114,11 @@ def canonical(path):
     return os.path.normcase(os.path.normpath(str(path).removeprefix("\\\\?\\")))
 
 
-def default_workspace(chat: Conversation):
+def default_workspace(chat: Conversation, target=None):
     # The session migration API requires a real cwd, even without a sidebar project.
     key = chat.id or json.dumps(chat.messages, ensure_ascii=False)
     base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ChatGPT2Codex" / "workspaces"
-    return base / hashlib.sha256(key.encode()).hexdigest()[:16]
+    return base / digest((target or read_target()).scope, chat.source_account, key)[:16]
 
 
 def source_path(chat: Conversation, project: Path):
@@ -181,39 +188,101 @@ class Result:
     reused: bool = False
     error: str = ""
     cwd: Path | None = None
+    target: Target | None = None
+    skipped: bool = False
+    note: str = ""
 
 
-def import_chat(chat: Conversation, project: Path | None = None):
+def check_server(server, target):
+    cfg = server.call("config/read")["config"]
+    provider = cfg.get("model_provider") or "openai"
+    if provider != target.provider or route_signature(provider, cfg)[1] != target.route:
+        raise ValueError("Codex 生效的服务商或接口与所选目标不同，已停止导入。请检查配置并刷新。")
+    target.check()
+
+
+def matching_imports(history, legacy):
+    """Find possible duplicates only inside this importer's transcript directories."""
+    legacy = Path(canonical(legacy))
+    for batch in history["data"]:
+        for entry in batch.get("successes", []):
+            if entry.get("itemType") != "SESSIONS":
+                continue
+            old = Path(canonical(entry["source"]))
+            if (old.name == legacy.name and old.parent.parent == legacy.parent.parent
+                    and (old.parent.name == "chatgpt2codex" or old.parent.name.startswith("chatgpt2codex-"))):
+                yield old.parent.name, entry["target"]
+
+
+def import_chat(chat: Conversation, project: Path | None = None, *, target=None, policy="reuse"):
+    if policy not in ("reuse", "skip", "copy"):
+        raise ValueError("未知重复导入策略")
+    target = target or read_target()
+    target.check()
+    automatic = project is None
     if project is None:
-        project = default_workspace(chat)
+        project = default_workspace(chat, target)
         if project.resolve() != project.absolute():
             raise ValueError("默认工作目录指向其他位置，请手动选择工作目录")
-        project.mkdir(parents=True, exist_ok=True)
-    project = project.resolve(strict=True)
-    if not project.is_dir():
+    elif not project.is_dir():
         raise ValueError("请选择有效的工作目录")
-    path = source_path(chat, project)
-    result = Result(chat.title, cwd=project)
-    with AppServer() as server:
+    project = project.resolve()
+    # Keep the 0.7.x filename for conflict detection, never trust it as a target identity.
+    original = project
+    if automatic:
+        key = chat.id or json.dumps(chat.messages, ensure_ascii=False)
+        original = project.parent / hashlib.sha256(key.encode()).hexdigest()[:16]
+    legacy = source_path(chat, original)
+    scope = digest(target.scope, chat.source_account)
+    folder = "chatgpt2codex-" + scope
+    result = Result(chat.title, cwd=project, target=target)
+    with AppServer(target) as server:
+        check_server(server, target)
         history = server.call("externalAgentConfig/import/readHistories")
-        for batch in history["data"]:
-            for entry in batch.get("successes", []):
-                if entry.get("itemType") == "SESSIONS" and canonical(entry["source"]) == canonical(path):
-                    result.thread_id = entry["target"]
-                    result.reused = True
-                    break
-            if result.reused:
+        matches = dict(matching_imports(history, legacy))
+        if matches and policy == "skip":
+            result.skipped = True
+            result.note = "已有迁移记录，按选择跳过，未打开历史会话。"
+            return result
+        if policy == "copy":
+            folder += "-copy-" + uuid.uuid4().hex[:16]
+        # Read only. A switcher might have reassigned even a target-scoped thread.
+        while folder in matches:
+            tid = matches.pop(folder)
+            thread = server.call("thread/read", threadId=tid, includeTurns=True)["thread"]
+            if thread.get("modelProvider") == target.provider:
+                result.thread_id = tid
+                result.reused = True
                 break
+            result.note = "原会话的服务商已变化，已保留原件。"
+            folder = "chatgpt2codex-" + digest(scope, tid)
         if not result.reused:
+            target.check()
+            if matches and not result.note:
+                result.note = "已保留其他目标或旧版的会话。"
+            if automatic:
+                project.mkdir(parents=True, exist_ok=True)
+            path = legacy.parent.with_name(folder) / legacy.name
             result.thread_id = migrate(server, path, chat, project)
+            if any(e.get("target") == result.thread_id for batch in history["data"]
+                   for e in batch.get("successes", [])):
+                raise RuntimeError("迁移接口返回了已有会话，已停止，未改名或恢复。")
         tid = result.thread_id
         try:
             if not result.reused:
+                thread = server.call("thread/read", threadId=tid, includeTurns=True)["thread"]
+                if thread.get("modelProvider") != target.provider:
+                    raise RuntimeError("新会话的服务商与确认目标不符，请勿续聊")
                 server.call("thread/name/set", threadId=tid, name=chat.title)
-            server.call("thread/resume", threadId=tid, excludeTurns=True)
-            thread = server.call("thread/read", threadId=tid, includeTurns=True)["thread"]
-            if canonical(thread["cwd"]) != canonical(project) or not thread.get("canAcceptDirectInput"):
-                raise RuntimeError("项目路径或续聊状态未通过校验")
+                resumed = server.call("thread/resume", threadId=tid, excludeTurns=True)
+                if resumed.get("modelProvider") != target.provider:
+                    raise RuntimeError("恢复后的服务商与目标不符，请勿续聊")
+                thread = server.call("thread/read", threadId=tid, includeTurns=True)["thread"]
+                if not thread.get("canAcceptDirectInput"):
+                    raise RuntimeError("续聊状态未通过校验")
+            if canonical(thread["cwd"]) != canonical(project) or thread.get("modelProvider") != target.provider:
+                raise RuntimeError("工作目录或服务商未通过校验")
+            target.check()
             if not result.reused and thread.get("name") != chat.title:
                 raise RuntimeError("会话标题未通过校验")
             actual = list(visible_messages(thread))

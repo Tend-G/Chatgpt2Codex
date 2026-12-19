@@ -7,6 +7,7 @@ async function withAccount(check, run) {
   // Authentication stays in this isolated script for one verified scan. Never
   // pass these headers (or the session response) to the worker or receiver.
   const headers = new Headers({Accept: "application/json"});
+  let source = "";
   const options = {mode: "same-origin", credentials: "same-origin", redirect: "error",
                    cache: "no-store", referrerPolicy: "no-referrer"};
   async function authorize() {
@@ -20,6 +21,12 @@ async function withAccount(check, run) {
     if (!response.ok) fail("network");
     const session = await response.json().catch(() => fail("format"));
     if (typeof session?.accessToken !== "string" || !session.accessToken.trim()) fail("login");
+    const user = session.user?.id || session.user?.email;
+    if (typeof user === "string" && user) {
+      const identity = JSON.stringify(["chatgpt2codex", user, session.account?.id || ""]);
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
+      source = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+    }
     headers.set("Authorization", "Bearer " + session.accessToken);
   }
 
@@ -57,19 +64,21 @@ async function withAccount(check, run) {
 
   try {
     await authorize();
-    return await run(get);
+    return await run(get, source);
   } finally {
     headers.delete("Authorization");
   }
 }
 
-async function readHistory(check, publish) {
+async function readHistory(check, send) {
   const size = 30;
   const projects = new Map();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const fail = reason => { throw new Error(reason); };
   let stage = "active";
   let get;
+  let source = "";
+  const publish = page => send({...page, source});
 
   function metadata(row, project) {
     const id = row?.id || row?.conversation_id;
@@ -149,8 +158,9 @@ async function readHistory(check, publish) {
     }
   }
 
-  async function list(request) {
+  async function list(request, identity) {
     get = request;
+    source = identity;
     // These are separate web collections. The project index is paginated on the
     // server; it does not depend on DOM nodes, expansion state or sidebar scrolling.
     await scan("/backend-api/conversations", {order: "updated", is_archived: false});

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from sources import EXTENSIONS, SHARE, read_files, read_share
 from private_link import AUTO_STATES, HISTORY, HISTORY_STAGES, PRIVATE, SIDEBAR, listen, private_target
 from codex_bridge import import_chat, Result
+from targets import current_home, read_target
 from attachments import IMAGES, restore
 
 TEAL = "#097767"
@@ -199,7 +200,7 @@ def extension_folder():
     if not getattr(sys, "frozen", False):
         return source
     # A PyInstaller one-file extraction directory disappears when the application exits.
-    folder = Path(os.environ["LOCALAPPDATA"]) / "ChatGPT2Codex" / "browser-extension-0.7.0"
+    folder = Path(os.environ["LOCALAPPDATA"]) / "ChatGPT2Codex" / "browser-extension-0.8.0"
     if not folder.exists():
         shutil.copytree(source, folder)
     return folder
@@ -230,9 +231,9 @@ class ShareDialog(QDialog):
         self.tip = label()
         layout.addWidget(self.tip)
         self.setup, help_box = panel()
-        help_box.addWidget(label("首次设置或升级至 0.7.0", "heading"))
+        help_box.addWidget(label("首次设置或升级至 0.8.0", "heading"))
         help_box.addWidget(label("1. 在已登录 ChatGPT 的默认浏览器中打开扩展管理页。\n    Chrome 使用 chrome://extensions，Edge 使用 edge://extensions。\n2. 移除旧版 ChatGPT2Codex 扩展，开启「开发者模式」。\n3. 点击「加载已解压的扩展程序」，选择下方文件夹。\n4. 允许扩展在 chatgpt.com 上运行。设置完成后无需点击扩展。"))
-        help_box.addWidget(button("打开 0.7.0 扩展文件夹", lambda: open_extension(self)), 0, Qt.AlignLeft)
+        help_box.addWidget(button("打开 0.8.0 扩展文件夹", lambda: open_extension(self)), 0, Qt.AlignLeft)
         layout.addWidget(self.setup)
         actions = QHBoxLayout()
         actions.addStretch()
@@ -289,6 +290,8 @@ class BrowserPicker(QDialog):
         layout.setSpacing(12)
         top = QHBoxLayout()
         top.addWidget(label("ChatGPT 账号历史" if self.history else "ChatGPT 侧栏会话", "heading"))
+        self.account = label()
+        top.addWidget(self.account)
         top.addStretch()
         top.addWidget(button("切换到侧栏" if self.history else "切换到账号历史", lambda: self.done(3), "link"))
         top.addWidget(button("刷新列表", lambda: self.done(2), "link"))
@@ -319,10 +322,10 @@ class BrowserPicker(QDialog):
         self.rows.setUniformItemSizes(True)
         self.rows.setAlternatingRowColors(True)
         box.addWidget(self.rows, 1)
-        self.setup = label("请在已登录 ChatGPT 的默认浏览器打开扩展管理页。\nChrome 使用 chrome://extensions，Edge 使用 edge://extensions。\n首次使用或升级时，移除旧版，开启开发者模式，\n加载下方 0.7.0 扩展文件夹，允许访问 ChatGPT，再点击「刷新列表」。")
+        self.setup = label("请在已登录 ChatGPT 的默认浏览器打开扩展管理页。\nChrome 使用 chrome://extensions，Edge 使用 edge://extensions。\n首次使用或升级时，移除旧版，开启开发者模式，\n加载下方 0.8.0 扩展文件夹，允许访问 ChatGPT，再点击「刷新列表」。")
         self.setup.setAlignment(Qt.AlignCenter)
         box.addWidget(self.setup, 1)
-        self.folder_button = button("打开 0.7.0 扩展文件夹", lambda: open_extension(self))
+        self.folder_button = button("打开 0.8.0 扩展文件夹", lambda: open_extension(self))
         box.addWidget(self.folder_button, 0, Qt.AlignCenter)
         self.rows.hide()
         layout.addWidget(frame, 1)
@@ -394,6 +397,7 @@ class BrowserPicker(QDialog):
 
     def poll_history(self):
         server = self.server
+        self.account.setText("来源 " + server.source_account[:8] if server.source_account else "来源账号未识别")
         # A closed tab cannot report its own failure. Each fetch/retry sends a
         # heartbeat first, so this deadline is per page, not per account.
         if not server.list_done and server.state == "loading" and monotonic() - server.last_activity > 60:
@@ -450,7 +454,7 @@ class BrowserPicker(QDialog):
                 self.issues.add("部分项目未读完")
         if self.issues:
             self.warning.setText("列表可能不完整 · " + "、".join(sorted(self.issues)) +
-                                 "。请确认已登录且扩展为 0.7.0，或切换到侧栏、使用官方 ZIP。")
+                                 "。请确认已登录且扩展为 0.8.0，或切换到侧栏、使用官方 ZIP。")
             self.warning.show()
             if done and not self.by_id:
                 self.status.setText("未能读取账号历史，无法确认会话数量。")
@@ -520,7 +524,7 @@ class BrowserWait(QDialog):
         layout.setSpacing(16)
         self.status = label("正在连接浏览器扩展…", "heading")
         layout.addWidget(self.status)
-        layout.addWidget(label("会话加载后将自动读取。请保持新打开的标签页不变。\n若无法连接，请确认默认浏览器已登录并允许 0.7.0 扩展在 ChatGPT 运行。"))
+        layout.addWidget(label("会话加载后将自动读取。请保持新打开的标签页不变。\n若无法连接，请确认默认浏览器已登录并允许 0.8.0 扩展在 ChatGPT 运行。"))
         layout.addWidget(label("账号历史仅读取选中分支。连接中断 60 秒后停止，已下载的附件会保留。"
                                if server.structured else "每条会话最多等待 5 分钟。取消会停止读取，已读取的会话可继续预览。"))
         layout.addWidget(button("取消等待", self.reject), 0, Qt.AlignRight)
@@ -550,6 +554,111 @@ class BrowserWait(QDialog):
         super().done(result)
 
 
+POLICIES = {"reuse": "同目标复用，其他目标新建", "skip": "已有迁移记录就跳过", "copy": "始终新建独立副本"}
+
+
+class TargetDialog(QDialog):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("目标 Codex 环境")
+        self.setMinimumWidth(540)
+        self.home = parent.home
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 20, 22, 20)
+        layout.setSpacing(12)
+        layout.addWidget(label("Codex 数据目录（CODEX_HOME）", "heading"))
+        row = QHBoxLayout()
+        self.path = QLineEdit()
+        self.path.setReadOnly(True)
+        row.addWidget(self.path, 1)
+        row.addWidget(button("选择目录", self.choose))
+        row.addWidget(button("用当前环境", lambda: self.load(None), "link"))
+        layout.addLayout(row)
+        layout.addWidget(label("目标服务商", "heading"))
+        self.provider = QComboBox()
+        self.provider.setMinimumHeight(34)
+        self.provider.currentIndexChanged.connect(self.preview)
+        layout.addWidget(self.provider)
+        self.detail = label()
+        self.detail.setWordWrap(True)
+        layout.addWidget(self.detail)
+        layout.addWidget(label("重复导入", "heading"))
+        self.policy = QComboBox()
+        for key, text in POLICIES.items():
+            self.policy.addItem(text, key)
+        self.policy.setCurrentIndex(self.policy.findData(parent.policy))
+        self.policy.setMinimumHeight(34)
+        layout.addWidget(self.policy)
+        self.isolation = QLineEdit(parent.isolation)
+        self.isolation.setMaxLength(48)
+        self.isolation.setPlaceholderText("可选隔离标签，如「工作」或「个人」，请勿填写密钥")
+        layout.addWidget(self.isolation)
+        note = label("仅本次迁移使用所选环境，不会切换登录或修改配置。不同账号建议使用独立数据目录。"
+                     "CC Switch 切换后请点刷新。代理的实际上游可能变化，无法识别时请使用不同隔离标签。"
+                     "标签只区分导入记录和自动工作目录，不能限制文件访问。")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        actions = QHBoxLayout()
+        actions.addWidget(button("刷新", lambda: self.load(self.home)))
+        actions.addStretch()
+        actions.addWidget(button("取消", self.reject))
+        self.apply = button("使用此环境", self.accept, "action")
+        actions.addWidget(self.apply)
+        layout.addLayout(actions)
+        self.load(self.home, parent.override)
+
+    def choose(self):
+        folder = QFileDialog.getExistingDirectory(self, "选择已配置且可信的 Codex 数据目录", self.path.text())
+        if folder:
+            self.load(Path(folder))
+
+    def load(self, home, override=""):
+        self.home = home
+        self.path.setText(str(home or current_home()))
+        self.provider.blockSignals(True)
+        self.provider.clear()
+        try:
+            target = read_target(home)
+            self.provider.addItem("跟随当前配置 · " + target.provider, "")
+            for provider in target.providers:
+                self.provider.addItem(provider, provider)
+            self.provider.setCurrentIndex(self.provider.findData(override))
+        except (ValueError, OSError) as exc:
+            self.detail.setText(str(exc))
+            self.apply.setEnabled(False)
+            return
+        finally:
+            self.provider.blockSignals(False)
+        self.preview()
+
+    def preview(self):
+        try:
+            if self.provider.currentData() is None:
+                raise ValueError("原服务商不在当前配置中，请重新选择。")
+            target = read_target(self.home, self.provider.currentData())
+            self.detail.setText(target.summary + "\n显示配置中的模型与接口主机，未测试凭据或网络。")
+            self.apply.setEnabled(True)
+        except (ValueError, OSError) as exc:
+            self.detail.setText(str(exc))
+            self.apply.setEnabled(False)
+
+
+def resume_command(result, cwd):
+    if not result.thread_id or result.error or result.skipped:
+        return ""
+    def quote(value):
+        return "'" + str(value).replace("'", "''") + "'"
+    command = "codex resume" + (f" -C {quote(cwd)}" if cwd else "")
+    if not result.target:
+        return f"{command} {result.thread_id}"
+    target = result.target
+    override = quote(f"model_provider='{target.provider}'")
+    # Scope CODEX_HOME to this command, restoring the previous shell value even on failure.
+    return ("& { $oldHome = $env:CODEX_HOME; try { $env:CODEX_HOME = " + quote(target.home)
+            + f"; {command} -c {override} {quote(result.thread_id)}"
+            + " } finally { $env:CODEX_HOME = $oldHome } }")
+
+
 class Results(QDialog):
     def __init__(self, parent, results, project):
         super().__init__(parent)
@@ -558,9 +667,11 @@ class Results(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-        ok = sum(not r.error for r in results)
-        layout.addWidget(label(f"{ok} / {len(results)} 个会话已验证可续聊", "heading"))
-        layout.addWidget(label("在 Codex「最近」按标题查找会话，或在 PowerShell 中执行下方命令。"))
+        ok = sum(not r.error and not r.skipped for r in results)
+        layout.addWidget(label(f"{ok} / {len(results)} 个会话已核对，跳过 {sum(r.skipped for r in results)} 个", "heading"))
+        tip = label("在对应环境中打开，或在 PowerShell 执行下方命令。续聊前请再次核对账号、密钥和 CC Switch 上游，命令仅指定数据目录和服务商 ID。")
+        tip.setWordWrap(True)
+        layout.addWidget(tip)
         frame, box = panel()
         self.rows = QListWidget()
         self.info = label()
@@ -580,7 +691,7 @@ class Results(QDialog):
         self.results = results
         self.project = project
         for r in results:
-            status = "需检查" if r.error else "已存在" if r.reused else "已导入"
+            status = "需检查" if r.error else "已跳过" if r.skipped else "已存在" if r.reused else "已导入"
             self.rows.addItem(f"{status}     {r.title}")
         self.rows.currentRowChanged.connect(self.select)
         self.rows.setCurrentRow(0)
@@ -588,14 +699,23 @@ class Results(QDialog):
     def select(self, row):
         result = self.results[row]
         cwd = result.cwd or self.project
-        self.info.setText(result.error or f"工作目录 · {cwd}")
-        path = str(cwd).replace("'", "''")
-        command = f"codex resume -C '{path}' {result.thread_id}" if cwd else f"codex resume {result.thread_id}"
-        self.command.setText(command if result.thread_id else "")
-        self.copy.setEnabled(bool(result.thread_id))
+        summary = result.target.summary + "\n" if result.target else ""
+        self.info.setText(summary + (result.error or result.note + ("" if result.skipped else f"工作目录 · {cwd}")))
+        command = resume_command(result, cwd)
+        self.command.setText(command)
+        self.copy.setEnabled(bool(command))
         self.copy.setText("复制命令")
 
     def copy_command(self):
+        result = self.results[self.rows.currentRow()]
+        if result.target:
+            try:
+                result.target.check()
+            except (ValueError, OSError) as exc:
+                self.info.setText(str(exc))
+                self.command.clear()
+                self.copy.setEnabled(False)
+                return
         QApplication.clipboard().setText(self.command.text())
         self.copy.setText("已复制")
 
@@ -671,7 +791,7 @@ class FileDialog(QDialog):
         name, _ = QFileDialog.getOpenFileName(self, "选择对应原件 · " + self.chat.missing[pos].name)
         if name:
             try:
-                restore(self.chat, pos, Path(name), ATTACHMENTS)
+                restore(self.chat, pos, Path(name), ATTACHMENTS / self.chat.source_account[:16])
             except (OSError, ValueError) as exc:
                 QMessageBox.warning(self, "无法补齐附件", str(exc))
                 return
@@ -681,13 +801,16 @@ class FileDialog(QDialog):
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("ChatGPT2Codex 0.7.3  ·  会话迁移")
+        self.setWindowTitle("ChatGPT2Codex 0.8.0  ·  会话迁移")
         self.setWindowIcon(QIcon(artwork(True)))
         self.resize(1100, 755)
         self.setMinimumSize(880, 610)
         self.setAcceptDrops(True)
         self.job = None
         self.project = None
+        self.home = None
+        self.override = self.isolation = ""
+        self.policy = "reuse"
         self.chats = []
         wrap = QWidget()
         self.setCentralWidget(wrap)
@@ -807,6 +930,18 @@ class Window(QMainWindow):
         page.addWidget(splitter, 1)
 
         bottom, footer = panel()
+        footer.setContentsMargins(18, 12, 18, 12)
+        route = QHBoxLayout()
+        self.source = label("来源未选择", "tag")
+        route.addWidget(self.source)
+        route.addWidget(label("→  Codex", "heading"))
+        self.destination = label()
+        self.destination.setMinimumWidth(40)
+        route.addWidget(self.destination, 1)
+        route.addWidget(button("刷新", self.refresh_target, "link"))
+        route.addWidget(button("选择环境", self.choose_target, "link"))
+        footer.addLayout(route)
+        self.refresh_target()
         bar = QHBoxLayout()
         bar.setSpacing(12)
         bar.addWidget(label("工作目录（可选）", "heading"))
@@ -822,6 +957,27 @@ class Window(QMainWindow):
         footer.addLayout(bar)
         page.addWidget(bottom)
         self.refresh()
+
+    def refresh_target(self):
+        try:
+            self.target = read_target(self.home, self.override, self.isolation)
+            text = self.target.summary + (" · 独立目录" if self.home else "")
+            self.destination.setText(text)
+            self.destination.setToolTip(f"{text}\n{self.target.home}\n{POLICIES[self.policy]}")
+        except (ValueError, OSError) as exc:
+            self.target = None
+            self.destination.setText(str(exc))
+            self.destination.setToolTip(str(exc))
+
+    def choose_target(self):
+        dialog = TargetDialog(self)
+        if dialog.exec() == QDialog.Accepted:
+            self.home = dialog.home
+            self.override = dialog.provider.currentData()
+            self.isolation = dialog.isolation.text().strip()
+            self.policy = dialog.policy.currentData()
+            self.refresh_target()
+        dialog.deleteLater()
 
     def dragEnterEvent(self, event):
         urls = event.mimeData().urls()
@@ -882,14 +1038,15 @@ class Window(QMainWindow):
             self.failure("无法监听本机端口 49736。请检查是否已有其他窗口正在等待导入。")
             return
         if result == QDialog.Accepted and chosen:
-            self.read_private(chosen[0][1], chosen, flags, structured=source == HISTORY, download=download)
+            self.read_private(chosen[0][1], chosen, flags, structured=source == HISTORY, download=download,
+                              source_account=server.source_account)
 
-    def read_private(self, link, chosen=None, flags=None, *, structured=False, download=False):
+    def read_private(self, link, chosen=None, flags=None, *, structured=False, download=False, source_account=""):
         url, chat_id = private_target(link)
         remaining = [address for _, address in chosen[1:]] if chosen else None
         try:
             with listen(chat_id, remaining=remaining, structured=structured,
-                        download_dir=ATTACHMENTS if download else None) as server:
+                        download_dir=ATTACHMENTS if download else None, source_account=source_account) as server:
                 wait = BrowserWait(self, server, len(chosen) if chosen else 1)
                 target = (f"https://chatgpt.com/#chatgpt2codex-batch={chat_id}." if structured
                           else url + "#chatgpt2codex=")
@@ -971,6 +1128,8 @@ class Window(QMainWindow):
 
     def loaded(self, data, preselect=False):
         self.chats, skipped = data
+        source = self.chats[0].source_account if self.chats else ""
+        self.source.setText("ChatGPT · " + source[:8] if source else "来源账号未知")
         self.status.setText(f"已读取 {len(self.chats)} 个会话，跳过 {skipped} 个")
         self.search.clear()
         self.category.setCurrentIndex(0)
@@ -1093,6 +1252,11 @@ class Window(QMainWindow):
     def start_import(self):
         chats = self.checked()
         project = self.project
+        self.refresh_target()
+        destination, policy = self.target, self.policy
+        if not destination:
+            QMessageBox.warning(self, "目标不可用", self.destination.text())
+            return
         if any(not path.is_file() for chat in chats for path in chat.files):
             QMessageBox.warning(self, "找不到本地附件", "已保存的附件被移动或删除，请恢复文件或重新读取后再导入。")
             return
@@ -1101,20 +1265,22 @@ class Window(QMainWindow):
         check.setTextFormat(Qt.PlainText)
         target = (f"续聊工作目录\n{project}" if project else
                   f"每条会话将使用独立工作目录，位于\n{ATTACHMENTS.parent / 'workspaces'}")
-        check.setText(f"将 {len(chats)} 个会话导入 Codex？\n{target}")
+        check.setText(f"将 {len(chats)} 个会话导入 Codex？\n{self.source.text()} → {destination.summary}\n"
+                      f"数据目录 · {destination.home}\n{POLICIES[policy]} · 隔离标签 {self.isolation or '未指定'}\n{target}")
         missing = sum(len(chat.missing) for chat in chats)
         notice = f"尚有 {missing} 项附件未下载，将保留缺失提示。\n" if missing else ""
         skipped = sum(chat.files_skipped for chat in chats)
         if skipped:
             notice += (f"{skipped} 个会话含非文本内容或下载链接，但未读取附件。图片可能缺失，原下载链接可能无法打开。\n"
                        "如需保留附件，请取消并在「账号历史」中选择「读取并下载附件」。\n")
-        check.setInformativeText(notice + "工作目录不会自动创建 Codex 侧栏项目。可在「最近」查找会话。"
-                                 "导入仅写入本机，继续聊天时会将上下文发送给所用模型。")
+        if destination.provider != "openai" or destination.endpoint != "默认接口" or destination.cc:
+            notice += "续聊时，历史消息和读取的附件可能发送给第三方 API。请核实服务商及代理的实际上游。\n"
+        check.setInformativeText(notice + "只写入本机会话，不自动提问。续聊会发送上下文。"
+                                 "工作目录不创建侧栏项目。旧版记录缺少目标信息，默认保留原件并新建。")
         check.setDetailedText("\n".join(("【未读取附件】" if c.files_skipped else "") + c.title for c in chats))
         go = check.addButton("仍然导入" if skipped else "确认导入", QMessageBox.AcceptRole)
         cancel = check.addButton("取消", QMessageBox.RejectRole)
-        if skipped:
-            check.setDefaultButton(cancel)
+        check.setDefaultButton(cancel)
         check.exec()
         if check.clickedButton() != go:
             return
@@ -1124,7 +1290,7 @@ class Window(QMainWindow):
             for index, chat in enumerate(chats, 1):
                 progress(f"正在导入并校验 {index} / {len(chats)}")
                 try:
-                    results.append(import_chat(chat, project))
+                    results.append(import_chat(chat, project, target=destination, policy=policy))
                 except Exception as exc:
                     results.append(Result(chat.title, error=str(exc)[:400]))
             return results
@@ -1132,7 +1298,7 @@ class Window(QMainWindow):
         self.work(task, self.report)
 
     def report(self, results):
-        self.status.setText(f"已验证 {sum(not r.error for r in results)} / {len(results)} 个会话")
+        self.status.setText(f"已核对 {sum(not r.error and not r.skipped for r in results)} / {len(results)} 个会话")
         Results(self, results, self.project).exec()
 
 

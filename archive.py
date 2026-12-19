@@ -21,6 +21,7 @@ class Conversation:
     files: tuple[Path, ...] = ()
     missing: tuple[Missing, ...] = ()
     files_skipped: bool = False
+    source_account: str = ""
 
     @property
     def file_errors(self):

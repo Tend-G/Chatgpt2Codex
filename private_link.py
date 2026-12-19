@@ -28,7 +28,7 @@ AUTO_STATES = {
     "interrupted": "读取中断，请检查网络及扩展版本。",
     "loading": "已连接扩展，正在等待会话加载…",
     "reading": "正在读取对话，请保持该标签页打开…",
-    "changed": "浏览器切换了会话，已停止读取。请重新粘贴链接。",
+    "changed": "浏览器账号、工作区或会话已变化，请刷新后重新选择。",
     "empty": "未等到完整会话。请确认已登录且有权查看，再重新粘贴链接。",
     "failed": "未能完整读取页面。请重新尝试或改用 ZIP 文件。",
     "large": "对话内容超过 32 MB，请改用 ZIP 文件。",
@@ -153,7 +153,12 @@ class Receiver(BaseHTTPRequestHandler):
                 return self.reply(403)
             server.state = "loading"
             server.last_activity = monotonic()
-            return self.reply(200, {"nonce": server.nonce, **({"download": True} if server.assets else {})})
+            grant = {"nonce": server.nonce}
+            if server.assets:
+                grant["download"] = True
+            if server.structured:
+                grant["source"] = server.source_account
+            return self.reply(200, grant)
         if self.headers.get("X-Import-Nonce") != server.nonce:
             return self.reply(403)
         if self.path == "/state":
@@ -192,6 +197,12 @@ class Receiver(BaseHTTPRequestHandler):
                 if not server.state or not isinstance(payload, dict) or type(payload.get("done")) is not bool:
                     return self.reply(400)
                 if endpoint == "/history":
+                    source = payload.get("source", "")
+                    if not isinstance(source, str) or (source and not re.fullmatch("[0-9a-f]{64}", source)):
+                        return self.reply(400)
+                    if server.source_account and source != server.source_account:
+                        return self.reply(403)
+                    server.source_account = source
                     server.pages.put(parse_history_page(payload))
                     server.last_activity = monotonic()
                 else:
@@ -200,6 +211,10 @@ class Receiver(BaseHTTPRequestHandler):
             else:
                 try:
                     chat = parse_preview(payload, server.chat_id, structured=server.structured)
+                    if server.structured and payload.get("source", "") != server.source_account:
+                        server.state, server.finished = "changed", True
+                        return self.reply(403)
+                    chat.source_account = server.source_account
                     if server.assets:
                         server.assets.attach(chat, payload.get("files"))
                 except ValueError:
@@ -242,8 +257,11 @@ class PreviewServer(HTTPServer):
 
 
 @contextmanager
-def listen(chat_id, address=ADDRESS, *, remaining=None, structured=False, download_dir=None):
+def listen(chat_id, address=ADDRESS, *, remaining=None, structured=False, download_dir=None, source_account=""):
+    if source_account and not re.fullmatch("[0-9a-f]{64}", source_account):
+        raise ValueError("来源标识无效")
     with PreviewServer(address, Receiver) as server:
+        server.source_account = source_account
         server.chat = None
         server.entries = []
         server.pages = SimpleQueue()
@@ -251,6 +269,8 @@ def listen(chat_id, address=ADDRESS, *, remaining=None, structured=False, downlo
         server.batch = remaining is not None
         server.structured = structured
         server.download_dir = download_dir if structured and chat_id not in (SIDEBAR, HISTORY) else None
+        if server.download_dir and source_account:
+            server.download_dir = server.download_dir / source_account[:16]
         server.results = []
         server.finished = False
         server.pending = deque(private_target(url) for url in (remaining or []))

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChatGPT2Codex",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "按需列出当前 ChatGPT 工作区的历史、归档和项目会话，仅将选中的对话传回本机预览。",
   "background": {"service_worker": "worker.js"},
   "content_scripts": [{

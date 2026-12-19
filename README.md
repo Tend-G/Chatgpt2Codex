@@ -11,10 +11,10 @@
 <img alt="Windows" src="https://img.shields.io/badge/Windows-桌面版-0078D4?style=flat-square">
 <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square">
 <img alt="PySide6" src="https://img.shields.io/badge/UI-PySide6-097767?style=flat-square">
-<img alt="桌面版 0.7.3" src="https://img.shields.io/badge/desktop-0.7.3-334155?style=flat-square">
+<img alt="桌面版 0.8.0" src="https://img.shields.io/badge/desktop-0.8.0-334155?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-097767?style=flat-square"></a>
 
-**[下载 Windows x64 完整包](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.3-windows-x64.zip)** · [独立扩展](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.0-extension.zip) · [发行说明与校验值](https://github.com/Tend-G/Chatgpt2Codex/releases/tag/v0.7.3)
+**[下载 Windows x64 完整包](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.8.0/ChatGPT2Codex-0.8.0-windows-x64.zip)** · [独立扩展](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.8.0/ChatGPT2Codex-0.8.0-extension.zip) · [发行说明与校验值](https://github.com/Tend-G/Chatgpt2Codex/releases/tag/v0.8.0) · [跨账号与服务商](#跨账号与服务商)
 
 [快速开始](#快速开始) · [选择导入方式](#选择导入方式) · [使用手册](docs/guide.md) · [隐私与安全](SECURITY.md) · [参与开发](CONTRIBUTING.md)
 
@@ -24,11 +24,11 @@
 
 ![Windows 桌面端预览一段包含四条消息的虚构会话，底部可选续聊工作目录](docs/images/preview.png)
 
-> 上图使用仓库里的[书签管理器示例](examples/demo.md)。你可以直接用它试跑，全程无需打开自己的聊天记录。
+> 上图使用虚构的 API 配置和仓库里的[书签管理器示例](examples/demo.md)。你可以直接用示例试跑，全程无需打开自己的聊天记录。
 
 ## 快速开始
 
-下载 [Windows x64 完整包](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.3-windows-x64.zip)，解压后运行 `ChatGPT2Codex-0.7.3.exe`。包内含浏览器扩展和离线示例，无需安装 Python。本地文件预览无需扩展。实际导入需要本机安装支持外部会话迁移的 Codex，续聊时请登录 Codex。
+解压 Windows x64 完整包，运行 `ChatGPT2Codex-0.8.0.exe`。包内已包含 **0.8.0 扩展**和离线示例，无需安装 Python。升级时请重新加载新版扩展。本地文件预览无需扩展。实际导入需要本机 Codex 支持外部会话迁移，续聊需在目标环境中完成认证。
 
 <details>
 <summary><strong>从源码运行（Git 和 Python 3.13）</strong></summary>
@@ -69,16 +69,22 @@ py -3.13 -m venv .venv
 3. 回到程序打开「账号历史」。按标题或来源项目搜索，也可以筛选普通、归档和项目会话。列表显示当前工作区实际返回的记录。
 4. 勾选后选择读取方式，保持新标签页打开。检查预览顶部的消息数、附件数和缺失提示，再决定是否导入。
 
-桌面版 0.7.3 搭配扩展 0.7.0。网页接口可能变化或限流。遇到缺页或访问受限时，可用 [ChatGPT 官方导出](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data)核对。更多细节见[浏览器设置](docs/guide.md#用浏览器选择会话)。
+桌面版 0.8.0 搭配扩展 0.8.0。网页接口可能变化或限流。遇到缺页或访问受限时，可用 [ChatGPT 官方导出](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data)核对。更多细节见[浏览器设置](docs/guide.md#用浏览器选择会话)。
 
 </details>
+
+## 跨账号与服务商
+
+1. 在浏览器中登录来源 ChatGPT 账号，用「账号历史」读取会话。窗口显示来源摘要的前 8 位。其他入口或身份信息缺失时显示未知。
+2. 在「选择环境」里选用已配置的 Codex 数据目录或服务商。浏览器和 Codex 可以登录不同账号。使用 CC Switch 时先在其中切换，回到本程序点「刷新」，核对目标后导入。
+3. 在目标环境续聊。命令仅临时指定 `CODEX_HOME` 和服务商 ID，无法锁定将来的密钥或代理上游。第三方服务可能收到历史消息和附件内容。详见[目标选择与限制](docs/guide.md#目标环境与重复导入)。
 
 ## 哪些内容会保留
 
 - **对话**　保留当前分支可见的用户与助手消息、正文和代码块。导入完成后，程序回读 Codex 会话，核对消息内容、顺序和工作目录。旧分支、原始时间戳、历史工具状态和云端环境不会还原。
 - **文件**　账号历史可下载图片、上传件和助手生成的文件，单个上限 64 MB。每个文件按内容校验，消息里使用本机路径。失效的附件可以从本机补齐。文件能否内联预览取决于客户端。
 - **项目**　来源项目名用于展示和筛选。选择工作目录会影响 Codex 在哪里读写文件，不会自动创建同名侧栏项目。
-- **重复导入**　工作目录、来源标识和消息内容一致时，程序会查找并验证已有会话。更换目录或附件路径可能生成新会话。已经续聊的历史会保留。
+- **重复导入**　默认只复用同来源、同目标、同内容和工作目录的已核对会话。跨目标或旧版记录默认新建副本，也可选择跳过或始终新建。不会将旧会话的后续聊天复制到新目标。
 
 ## 数据与隐私
 

@@ -304,6 +304,11 @@ class SourceTests(Fixture):
 
 
 class GuiTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch.dict(os.environ, CODEX_HOME=str(self.root), HOME=str(self.root),
+                                     USERPROFILE=str(self.root)))
+
     def test_history_download_and_text_buttons_are_explicit(self):
         window = Window()
         self.addCleanup(window.close)

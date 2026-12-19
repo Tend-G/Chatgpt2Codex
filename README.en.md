@@ -11,10 +11,10 @@
 <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square">
 <img alt="Python 3.13" src="https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square">
 <img alt="PySide6" src="https://img.shields.io/badge/UI-PySide6-097767?style=flat-square">
-<img alt="Desktop 0.7.3" src="https://img.shields.io/badge/desktop-0.7.3-334155?style=flat-square">
+<img alt="Desktop 0.8.0" src="https://img.shields.io/badge/desktop-0.8.0-334155?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-097767?style=flat-square"></a>
 
-**[Download for Windows x64](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.3-windows-x64.zip)** · [Extension only](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.7.3/ChatGPT2Codex-0.7.0-extension.zip) · [Release notes and checksums](https://github.com/Tend-G/Chatgpt2Codex/releases/tag/v0.7.3)
+**[Download for Windows x64](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.8.0/ChatGPT2Codex-0.8.0-windows-x64.zip)** · [Extension only](https://github.com/Tend-G/Chatgpt2Codex/releases/download/v0.8.0/ChatGPT2Codex-0.8.0-extension.zip) · [Release notes and checksums](https://github.com/Tend-G/Chatgpt2Codex/releases/tag/v0.8.0) · [Accounts and providers](#accounts-and-providers)
 
 [Quick start](#quick-start) · [Import options](#import-options) · [What carries over](#what-carries-over) · [Privacy](#privacy-and-storage) · [Contributing](#contributing)
 
@@ -28,7 +28,7 @@ Already worked out the requirements and test cases in ChatGPT? Preview the conve
 
 ## Quick start
 
-Download and extract the **Windows x64** ZIP, then run `ChatGPT2Codex-0.7.3.exe`. The bundle includes the extension and a sample conversation. You can preview local files without Python, a browser extension, or Codex. To import a conversation, install a local version of Codex that supports external session migration. Sign in to Codex to continue chatting.
+Extract the Windows x64 bundle and run `ChatGPT2Codex-0.8.0.exe`. The bundle includes **extension 0.8.0** and a sample conversation. No separate Python installation is required. If upgrading, reload the new extension. You can preview local files without an extension or Codex. Imports require local Codex with external session migration support. Configure authentication in the destination before continuing.
 
 <details>
 <summary><strong>Run from source with Git and Python 3.13</strong></summary>
@@ -67,16 +67,22 @@ py -3.13 -m venv .venv
 3. In **账号历史**, click **刷新列表** (Refresh). Search by title or source project, or filter by regular, archived, and project conversations.
 4. Select conversations and choose **读取并下载附件** (Read and download attachments) or **仅读取文字** (Text only). Keep the new tab open. Review the message count, attachments, and any warnings before importing.
 
-Desktop 0.7.3 uses extension 0.7.0. The list reflects what ChatGPT returns for the active workspace. Web endpoints can change or rate-limit requests. If conversations appear to be missing, compare the results with an [official ChatGPT export](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data).
+Desktop 0.8.0 uses extension 0.8.0. The list reflects what ChatGPT returns for the active workspace. Web endpoints can change or rate-limit requests. If conversations appear to be missing, compare the results with an [official ChatGPT export](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data).
 
 </details>
+
+## Accounts and providers
+
+1. Choose conversations in **账号历史** (Account history). When available, the extension sends a digest of the signed-in user and workspace. The first eight characters help you identify the source.
+2. Click **选择环境** (Choose environment) to select a trusted, preconfigured Codex home or provider. The ChatGPT and Codex accounts may differ. For CC Switch, change the provider there first, then click **刷新** (Refresh) here. Check the host before importing.
+3. Resume in the chosen environment. The PowerShell command temporarily sets `CODEX_HOME` and selects a provider ID. It cannot pin a key or an upstream behind a proxy. Recheck the route before sharing context with a third party. For opaque gateways use separate homes or a distinct isolation label per upstream. Labels do not enforce file permissions.
 
 ## What carries over
 
 - **Messages.** The app imports visible user and assistant messages on the active branch, including code blocks. It reads the session back to check content, order, and working directory. Alternate branches, original timestamps, tool state, and cloud environments are omitted.
 - **Files.** Account history can download images, uploads, and assistant-generated files up to 64 MB each. The app verifies the files and inserts local links. You can supply missing files manually. Inline previews depend on the Codex client.
 - **Projects.** Source project names help you search and filter. The working directory controls where Codex works. Selecting a folder does not create a sidebar project.
-- **Repeat imports.** The app checks for an existing session with the same source identifier, messages, and working directory. Changing the folder or attachment paths may create a new session. Existing follow-up messages are preserved.
+- **Repeat imports.** By default, reuse requires matching source, destination, messages, working directory and provider. Earlier versions lack destination data and get a separate copy. You can also skip duplicates or always create a copy. New copies contain the selected source transcript only. Any subsequent Codex turns stay in the original session.
 
 ## Privacy and storage
 
